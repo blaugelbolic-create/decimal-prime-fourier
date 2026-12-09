@@ -1,0 +1,71 @@
+name: Rational L1 and divisor transfer
+on:
+  push:
+    branches: [main]
+    paths: ['research/divisor.py', 'research/fourier_l1_certificate.py', 'research/DIVISOR_TRANSFER.md', '.github/workflows/divisor.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: divisor-transfer-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  integer-certificate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: |
+          mkdir -p evidence
+          set -o pipefail
+          python research/fourier_l1_certificate.py | tee evidence/certificate.log
+      - uses: actions/upload-artifact@v4
+        with:
+          name: integer-certificate
+          path: evidence
+  divisor:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        digits: [4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: |
+          mkdir -p evidence
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python research/divisor.py --digits ${{ matrix.digits }} > evidence/divisor.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: divisor-${{ matrix.digits }}
+          path: evidence
+  synthesis:
+    needs: [integer-certificate,divisor]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - run: |
+          python - <<'PY'
+          import json, pathlib
+          assert "PASS" in pathlib.Path("evidence/integer-certificate/certificate.log").read_text()
+          files=list(pathlib.Path("evidence").rglob("divisor.json"))
+          assert len(files)==3
+          for p in sorted(files):
+              x=json.loads(p.read_text())
+              print("m",x["m"],"eta",x["eta"],"identity error",x["identity_error"],"blocks",len(x["rows"]))
+              for R in sorted({z["R"] for z in x["rows"]}):
+                  s=[z for z in x["rows"] if z["R"]==R]
+                  print("R",R,"max norm difference",max(abs(z["normalized_error"]) for z in s),"max norm nonexceptional",max(abs(z["normalized_nonexceptional"]) for z in s),"prime component",sum(z["prime_component"] for z in s),"composite component",sum(z["composite_component"] for z in s))
+          PY
