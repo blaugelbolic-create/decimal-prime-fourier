@@ -1,0 +1,53 @@
+name: Continuous minor arc integration
+on:
+  push:
+    branches: [main]
+    paths: ['research/continuous.py', '.github/workflows/continuous.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: continuous-arc-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  continuous:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        digits: [3, 4, 5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: |
+          mkdir -p evidence
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python research/continuous.py --digits ${{ matrix.digits }} > evidence/continuous.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: continuous-${{ matrix.digits }}
+          path: evidence
+  synthesis:
+    needs: continuous
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - run: |
+          python - <<'PY'
+          import json, pathlib
+          for p in sorted(pathlib.Path("evidence").rglob("continuous.json")):
+              x=json.loads(p.read_text()); blocks=x["blocks"]
+              assert len(blocks)==9
+              print("m =",x["m"],"blocks =",len(blocks),"configs =",len(blocks[0]["arcs"]))
+              for i,row in enumerate(blocks[0]["arcs"]):
+                  rows=[b["arcs"][i] for b in blocks]
+                  print("Q,U",row["Q"],row["U"],"max norm minor",max(abs(z["normalized_minor"]) for z in rows),"max norm major error",max(abs(z["normalized_major_error"]) for z in rows))
+          assert len(list(pathlib.Path("evidence").rglob("continuous.json")))==3
+          PY
