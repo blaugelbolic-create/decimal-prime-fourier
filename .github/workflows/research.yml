@@ -1,0 +1,80 @@
+name: Fourier research and falsification
+on:
+  push:
+    branches: [main]
+    paths: ['research/**', '.github/workflows/research.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: fourier-research-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  exact-wheel:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - run: mkdir -p evidence && python research/wheel.py > evidence/wheel.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exact-wheel
+          path: evidence
+  spectral-audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: mkdir -p evidence && python research/spectrum.py > evidence/spectrum.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: spectral-audit
+          path: evidence
+  joint-spectrum:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 4
+      matrix:
+        digits: [4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: |
+          mkdir -p evidence
+          for a in {1..9}; do
+            python research/joint.py --digits ${{ matrix.digits }} --leading "$a" > "evidence/block-$a.json"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: joint-spectrum-${{ matrix.digits }}
+          path: evidence
+  synthesis:
+    needs: [exact-wheel, spectral-audit, joint-spectrum]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - run: |
+          python - <<'PY'
+          import json, pathlib
+          files=list(pathlib.Path("evidence").rglob("block-*.json"))
+          print("Completed blocks",len(files),"/27")
+          for p in sorted(files):
+              x=json.loads(p.read_text())
+              print(x["m"],x["a"],x["actual"],x["prediction"],x["normalized_discrepancy"])
+          assert len(files)==27
+          assert pathlib.Path("evidence/exact-wheel/wheel.json").is_file()
+          assert pathlib.Path("evidence/spectral-audit/spectrum.json").is_file()
+          PY
