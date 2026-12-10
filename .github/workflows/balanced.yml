@@ -1,0 +1,97 @@
+name: Balanced prime reduction and exact carry correlations
+on:
+  push:
+    branches: [main]
+    paths: ['research/balanced.py', 'research/carry_gram.py', 'research/heath_brown_check.py', 'theory/BALANCED_PRIME_REDUCTION.md', '.github/workflows/balanced.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: balanced-prime-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  identity:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: |
+          mkdir -p evidence
+          python research/heath_brown_check.py | tee evidence/identity.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: heath-brown-identity
+          path: evidence
+  matrix:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        digits: [4, 5, 6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: |
+          mkdir -p evidence
+          for s in 0 1; do
+            OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python research/balanced.py --digits ${{ matrix.digits }} --sub "$s" > "evidence/matrix-$s.json"
+          done
+      - uses: actions/upload-artifact@v4
+        with:
+          name: matrix-${{ matrix.digits }}
+          path: evidence
+  carry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        digits: [5, 7, 9, 10]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          mkdir -p evidence
+          python research/carry_gram.py --digits ${{ matrix.digits }} > evidence/carry.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: carry-${{ matrix.digits }}
+          path: evidence
+  synthesis:
+    needs: [identity,matrix,carry]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - run: |
+          python - <<'PY'
+          import json,pathlib
+          p=pathlib.Path("evidence")
+          assert json.loads((p/"heath-brown-identity/identity.json").read_text())["result"]=="PASS"
+          print("Identity", (p/"heath-brown-identity/identity.json").read_text())
+          matrices=sorted(p.rglob("matrix-*.json")); carries=sorted(p.rglob("carry.json"))
+          assert len(matrices)==6 and len(carries)==4
+          for path in matrices:
+              rows=json.loads(path.read_text())["rows"]
+              for theta in (.25,.33,.40,.50):
+                  z=[r for r in rows if r["theta"]==theta]
+                  print("matrix",path.parent.name,path.stem,theta,"norm",max(r["normalized"] for r in z),"cut",max(r["normalized_cut"] for r in z))
+          for path in carries:
+              x=json.loads(path.read_text())
+              print("carry",path.parent.name,"checks",x["raw_checks"],"centered_attempted",x["centered_checks_attempted"])
+              for r in x["rows"]:print("pair",r["d"],r["e"],"gcd",r["gcd"],"raw",r["raw_rate"],"centered",r["centered_rate"],"states",r["peak"])
+          PY
