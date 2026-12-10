@@ -1,0 +1,38 @@
+name: Second order prime reduction and growing resonance audit
+on:
+  push:
+    branches: [main]
+    paths: ['theory/SECOND_ORDER_AUDIT.md','research/second_order_audit.py','.github/workflows/second-order.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: second-order-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        mode: [identity,grouping,resonance]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: |
+          mkdir -p evidence
+          python research/second_order_audit.py --mode ${{ matrix.mode }} > evidence/audit.json
+          python - <<'PY'
+          import json
+          v=json.load(open("evidence/audit.json"))
+          for r in v["results"]:print({k:x for k,x in r.items() if k!="rows"})
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audit-${{ matrix.mode }}
+          path: evidence
