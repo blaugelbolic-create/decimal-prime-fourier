@@ -1,0 +1,23 @@
+name: Independent joint profile audit
+on:
+  push:
+    branches: [main]
+    paths: ['theory/JOINT_DIGIT_SUM_PROFILE.md','theory/JOINT_DIGIT_SUM_MOMENTS.md','theory/JOINT_PROFILE_INDEPENDENT_AUDIT.md','theory/verify_joint_moments.mjs','research/verify_profile_audit.py','.github/workflows/profile-independent-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  exact:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          mkdir -p evidence
+          set -o pipefail
+          python research/verify_profile_audit.py | tee evidence/profile-audit.txt
+          node theory/verify_joint_moments.mjs | tee evidence/moments.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exact-profile-audit
+          path: evidence
