@@ -1,0 +1,43 @@
+from math import gcd, comb
+
+# Independent residue DP with exact integer moments (no full histograms).
+def stats(m,K=2):
+    a={(0,0):[1]+[0]*K}
+    for j in range(m):
+        b={}
+        for (s,r),v in a.items():
+            for d in ((1,3,7,9) if j==0 else range(1,10) if j==m-1 else range(10)):
+                z=b.setdefault(((s+d)%6,(r+(-1)**j*d)%11),[0]*(K+1))
+                for k in range(K+1):
+                    z[k]+=sum(comb(k,i)*v[i]*d**(k-i) for i in range(k+1))
+        a=b
+    T=sum((-1)**(s+1)*(1-11*(r==0))*v[0] for (s,r),v in a.items() if s%3)
+    U=sum((-1)**(s+1)*(1-11*(r==0))*v[0] for (s,r),v in a.items())
+    M=[sum((1-11*(r==0))*v[k] for (s,r),v in a.items() if s%3) for k in range(K+1)]
+    return T,U,M
+
+p=[1,9,6,-42,-7,1]
+q=[-11,165,-462,330,-55,1]
+pq=[sum(p[i]*q[j] for i in range(6) for j in range(6) if i+j==k) for k in range(11)]
+rows={m:stats(m) for m in list(range(2,101))+[128,129,256,257,512,513]}
+for m,(t,u,v) in rows.items():
+    assert v[0]==(-1)**m*2
+    assert v[1]==(9*m+40 if m%2==0 else 113-9*m)
+    assert 4*v[2]==(-(6075*m*m-37998*m+49816) if m%2==0 else (6075*m*m-58572*m+133561))
+    if m%2:assert u==0
+for m in range(3,91,2):assert sum(p[i]*rows[m+2*i][0] for i in range(6))==0
+for m in range(2,81,2):assert sum(pq[i]*rows[m+2*i][0] for i in range(11))==0
+for m in range(2,6):
+    t=u=0;v=[0]*3
+    for n in range(10**(m-1),10**m):
+        if gcd(n,10)!=1:continue
+        s=sum(map(int,str(n)));c=1-11*(n%11==0)
+        u+=(-1)**(s+1)*c
+        if s%3:
+            t+=(-1)**(s+1)*c
+            for k in range(3):v[k]+=c*s**k
+    assert (t,u,v)==rows[m]
+print('lengths',len(rows),'moment checks',3*len(rows),'odd zero checks',sum(m%2 for m in rows),'odd recurrence',len(range(3,91,2)),'even recurrence',len(range(2,81,2)),'enumeration',4)
+print('odd first terms',[rows[m][0] for m in range(3,14,2)])
+print('even first terms',[rows[m][0] for m in range(2,13,2)])
+print('polynomial product',pq)
