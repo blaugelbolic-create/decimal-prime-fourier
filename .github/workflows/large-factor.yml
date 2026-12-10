@@ -1,0 +1,44 @@
+name: Actual large prime factor and composite transfer audit
+on:
+  push:
+    branches: [main]
+    paths: ['theory/LARGE_FACTOR_TRANSFER.md','research/large_factor_transfer.py','.github/workflows/large-factor.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: large-factor-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        digits: [3,4,5,6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: |
+          mkdir -p evidence
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python research/large_factor_transfer.py --digits ${{ matrix.digits }} > evidence/large-factor.json
+          python - <<'PY'
+          import json
+          v=json.load(open("evidence/large-factor.json"))["result"]
+          print({k:x for k,x in v.items() if k!="rows"})
+          for y in (0,11,23,47,97):
+              z=[r for r in v["rows"] if r["y"]==y]
+              print("cutoff",y,"max transfer error",max(abs(r["normalized_error"]) for r in z),"max prime error",max(abs(r["normalized_prime_error"]) for r in z),"max factor l1 error",max(r["normalized_sub_l1"] for r in z),"semiprimes",sum(r["large_semiprimes"] for r in z),"higher",sum(r["large_higher"] for r in z))
+          for r in v["rows"]:
+              if r["y"]==0 and r["a"] in (1,5,9):
+                  print("block",r["a"],"scale",r["scale"],"wheel",r["wheel"],"aggregate",r["J"],"prime",r["prime_signed"],"semiprime",r["semiprime"],"higher",r["higher"],"expected",r["expected"])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: large-factor-${{ matrix.digits }}
+          path: evidence
