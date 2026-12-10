@@ -1,0 +1,48 @@
+name: Joint decimal prime structure
+on:
+  push:
+    branches: [main]
+    paths: ['theory/JOINT_DIGIT_SUM_PROFILE.md','research/joint_digit_profile.py','.github/workflows/joint-digit-profile.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: joint-digit-profile-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        mode: [profile,enumerate]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: |
+          mkdir -p evidence
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python research/joint_digit_profile.py --mode ${{ matrix.mode }} --digits 8 > evidence/result.json
+          python - <<'PY'
+          import json
+          x=json.load(open("evidence/result.json"))
+          if x["mode"]=="profile":
+              for r in x["result"]:
+                  print("profile",r["m"],"central relative max error",r["central_relative_max_error"],"scaled all error",r["scaled_max_error"])
+          else:
+              v=x["result"]
+              print("original",v["original"],"gap6",v["original_gap6"])
+              for r in v["rows"]:
+                  print("length",r["m"],"mean",r["mean"],"roots",r["roots"],"carry checks",r["carry_checks"])
+                  for name,h in r["stats"].items():
+                      print("control",name,h["total"],h["odd"],h["prime_sum"])
+                  print("decomposition",r["decomposition"])
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: digit-${{ matrix.mode }}
+          path: evidence
