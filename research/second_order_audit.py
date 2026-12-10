@@ -1,4 +1,4 @@
-"""Exact identity/grouping audits and high-precision growing-resonance diagnostics."""
+"""Exact identity/grouping audits and floating-point growing-resonance diagnostics."""
 import itertools, json, math, os, argparse
 import numpy as np
 from fractions import Fraction
@@ -12,7 +12,7 @@ def identity(N):
         while q<=N:
             L[q::q,j]+=1;target[q,j]=1;q*=p
         mu[p::p]*=-1
-        if p*p<=N:mu[p*p::p]=0
+        if p*p<=N:mu[p*p::p*p]=0
     z=math.isqrt(N-1)+1;mu[z+1:]=0
     one=np.ones(N+1,dtype=np.int64);one[0]=0
     def conv(a,b):

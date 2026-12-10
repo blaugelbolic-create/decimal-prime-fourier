@@ -45,3 +45,17 @@ uniformly over that entire growing family, for sufficiently large X. In particul
 ## 4. Literature and scope
 
 Fan, Schmeling and Shen, L-infinity-estimation of generalized Thue-Morse trigonometric polynomials and ergodic maximization (2021), DOI 10.3934/dcds.2020363, gives the general extremal exponent framework. Maynard, Primes with restricted digits (2019), DOI 10.1007/s00222-019-00865-6, is directly relevant for hybrid digital/diophantine estimates; Mauduit-Rivat (2010), DOI 10.4007/annals.2010.171.1591, proves equidistribution but not the signed secondary main term sought here. Shevelev (2008), DOI 10.1155/2008/908045, is a prior Newman/prime connection. The growing-resonance statement and its implication for this specific proxy need a fuller priority audit. No priority claim is made. The complete prime asymptotic and the norm criterion remain unproved.
+
+## 5. The exhibited growing resonances are arithmetically harmless in narrow arcs
+
+This is an unconditional joint bound, not a bound for the entire complement. Let G(alpha)=sum Lambda(n) psi(n/X)e(alpha n), with psi a fixed smooth function supported in a fixed positive multiple range of X. Let F_E(alpha)=sum_{n in I} E(n)e(alpha n). We only need a uniform digital bound on these particular narrow arcs, as follows.
+
+For alpha=alpha_j+t with |t|<=U/X, U=log^B X, j<=m/2, the distance to every r/L remains >=1/(2qL) for sufficiently large X, since qL U=o(X). Thus the same geometric bound as section 3 gives negligible proxy contribution uniformly on these arcs, and |F_E(alpha)|<<X^beta there. The classical Vinogradov-Vaughan estimate at the exact reduced a/q is
+ |sum_{n<=x} Lambda(n)e(an/q)| << (x/sqrt q+x^(4/5)+sqrt(xq)) log^4(2x).
+It applies uniformly for x comparable to X; partial summation handles the smooth cutoff and e(tn), at cost O(1+U). Since q=11*10^j is between 10T and 11 sqrt X, it follows that |G(alpha_j+t)| << (1+U) X exp(-c sqrt(log X)) log^4 X for some c>0. The number of these arcs is O(log X), with total length O(U log X/X). Integrating the absolute joint product on their union yields
+ integral |F_E G| <<_A,B X^beta/log^A X
+for every fixed A,B. Dividing by log X gives the corresponding prime-scale estimate. The same applies to conjugate frequencies. Thus the counterexamples to a digital-only uniform bound do not themselves obstruct the joint approach: their rational arithmetic location is enough to neutralize these particular peaks. This does not classify all large digital frequencies or all simultaneous large values. Source for the classical bound: Vaughan, The Hardy-Littlewood Method, 2nd ed., Ch. 3; see also https://jordanbell.info/LaTeX/mathematics/vinogradov-estimate/ .
+
+## 6. Audit trail
+
+First CI run 48523733490: grouping and resonance passed; identity script failed because its Mobius square-multiple slice used step p rather than p*p. The algebraic proof in section 2 is independent of that test. The next revision fixes the slice and reruns the tests. Resonance calculations use exact rational residues and integer DP, but ordinary floating point trigonometry; they are not interval-certified. The analytic lower bound in section 3 is separate.
