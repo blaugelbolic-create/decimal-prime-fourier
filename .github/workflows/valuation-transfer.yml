@@ -1,0 +1,41 @@
+name: Complete small-prime valuation transfer audit
+on:
+  push:
+    branches: [main]
+    paths: ['theory/VALUATION_PATTERN_TRANSFER.md','research/valuation_transfer.py','.github/workflows/valuation-transfer.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: valuation-transfer-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        digits: [3,4,5,6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: |
+          mkdir -p evidence
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python research/valuation_transfer.py --digits ${{ matrix.digits }} > evidence/valuation.json
+          python - <<'PY'
+          import json
+          v=json.load(open("evidence/valuation.json"))["result"]
+          print({k:x for k,x in v.items() if k!="rows"})
+          for y in (11,23,47,97):
+              z=[r for r in v["rows"] if r["y"]==y]
+              print("cutoff",y,"patterns",sum(r["patterns"] for r in z),"max TV",max(r["normalized_TV"] for r in z),"rough error",max(abs(r["normalized_rough_log_error"]) for r in z),"prime error",max(abs(r["normalized_prime_log_error"]) for r in z),"prime rough error",max(abs(r["normalized_prime_rough_error"]) for r in z),"rough count",sum(r["rough_count"] for r in z))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: valuation-${{ matrix.digits }}
+          path: evidence
