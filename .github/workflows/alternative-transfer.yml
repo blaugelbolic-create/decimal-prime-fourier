@@ -1,0 +1,55 @@
+name: Alternative prime transfer and countermodel audit
+on:
+  push:
+    branches: [main]
+    paths: ['theory/ALTERNATIVE_TRANSFER_ROUTES.md','research/alternative_transfer.py','.github/workflows/alternative-transfer.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: alternative-transfer-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        mode: [cyclic,sparse]
+        digits: [4,5,6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: |
+          mkdir -p evidence
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python research/alternative_transfer.py --mode ${{ matrix.mode }} --digits ${{ matrix.digits }} > evidence/result.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: alternative-${{ matrix.mode }}-${{ matrix.digits }}
+          path: evidence
+  synthesis:
+    needs: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - run: |
+          python - <<'PY'
+          import json,pathlib
+          files=list(pathlib.Path("evidence").rglob("result.json"))
+          assert len(files)==6
+          for p in sorted(files):
+              x=json.loads(p.read_text());r=x["result"]
+              if x["mode"]=="cyclic":
+                  assert len(r)==9
+                  print("CYCLIC",r[0]["m"],"shifts",9*10**r[0]["m"],"checks",sum(z["direct_checks"] for z in r),"RMS max",max(z["normalized_rms"] for z in r),"wheel RMS min",min(z["normalized_wheel_rms"] for z in r),"min good 0.1",min(z["proportion_within_0_1"] for z in r),"min wheel above .05",min(z["proportion_wheel_above_0_05"] for z in r),"unshifted max",max(abs(z["normalized_unshifted"]) for z in r))
+              else:
+                  for z in r:print("SPARSE",z["m"],z["z"],"moduli",z["moduli_checked"],"all",z["all_moduli"],"expected signed difference",z["normalized_expected_difference"],"observed",z["normalized_observed_difference"],"sum progression maxima",z["normalized_sum_observed_progression_max"],"expected bias maxima",z["normalized_sum_mean_progression_max"])
+          PY
