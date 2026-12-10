@@ -14,7 +14,7 @@ def exponent_check():
     upper=Fraction(31415926545,10**10)
     assert 16*b-4*c<upper
     x=upper/22
-    lam=(1-x*x/2)/(x-x**3/6+x**5/120)
+    lam=(1-x*x/2+x**4/24-x**6/720)/(x-x**3/6+x**5/120)
     low=Fraction(695515,100000)
     assert lam>low
     assert low**10000>10**8423
