@@ -1,0 +1,41 @@
+name: Power-free pointwise transfer audit
+on:
+  push:
+    branches: [main]
+    paths: ['theory/POWER_FREE_TRANSFER.md','research/power_free_audit.py','.github/workflows/power-free.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: power-free-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        digits: [4,5,6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: |
+          mkdir -p evidence
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python research/power_free_audit.py --digits ${{ matrix.digits }} > evidence/power-free.json
+          python - <<'PY'
+          import json
+          r=json.load(open("evidence/power-free.json"))["result"]
+          print({k:v for k,v in r.items() if k!="rows"})
+          for k in (2,3,4):
+              v=[x for x in r["rows"] if x["k"]==k]
+              print("power",k,"C",v[0]["C"],"max error",max(abs(x["normalized_error"]) for x in v),"weighted error",max(abs(x["weighted_error"]) for x in v),"max signal",max(abs(x["prediction"]) for x in v))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: power-free-${{ matrix.digits }}
+          path: evidence
