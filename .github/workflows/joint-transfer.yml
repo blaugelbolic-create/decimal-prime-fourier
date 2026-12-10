@@ -1,0 +1,97 @@
+name: Joint minor arc transfer and prior art regression
+on:
+  push:
+    branches: [main]
+    paths: ['theory/JOINT_MINOR_ARC_TRANSFER.md','theory/PRIORITY_AUDIT_2026_12_10.md','research/joint_transfer_audit.py','.github/workflows/joint-transfer.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: joint-transfer-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  integer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: |
+          mkdir -p evidence
+          set -o pipefail
+          python research/fourier_l1_certificate.py | tee evidence/l1-certificate.log
+          python research/joint_transfer_audit.py --mode integer | tee evidence/integer.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: exact-rational-audit
+          path: evidence
+  continuous:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        digits: [2,3,4,5]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: |
+          mkdir -p evidence
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python research/joint_transfer_audit.py --mode continuous --digits ${{ matrix.digits }} > evidence/continuous.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: continuous-shell-${{ matrix.digits }}
+          path: evidence
+  hybrid:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        digits: [3,4,5,6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: |
+          mkdir -p evidence
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python research/joint_transfer_audit.py --mode hybrid --digits ${{ matrix.digits }} > evidence/hybrid.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: hybrid-${{ matrix.digits }}
+          path: evidence
+  synthesis:
+    needs: [integer,continuous,hybrid]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - run: |
+          python - <<'PY'
+          import json, pathlib
+          p=pathlib.Path("evidence")
+          assert "PASS" in (p/"exact-rational-audit/l1-certificate.log").read_text()
+          print("integer",json.loads((p/"exact-rational-audit/integer.json").read_text())["result"])
+          cs=sorted(p.rglob("continuous.json")); hs=sorted(p.rglob("hybrid.json"))
+          assert len(cs)==4 and len(hs)==4
+          for f in cs:
+              v=json.loads(f.read_text())["result"]
+              print("continuous",v["m"],"R",v["R"],"fractions",v["ramanujan_fractions"],"blocks",len(v["rows"]),"shell integrals",sum(len(r["shells"]) for r in v["rows"]),"quadrature checks",v["quadrature_checks"])
+              print("max norm remaining signed",max(abs(r["remaining_signed"])/r["scale"] for r in v["rows"]))
+          for f in hs:
+              v=json.loads(f.read_text())["result"]
+              print("hybrid",v["m"],"pairs",len(v["rows"]),"max normalized",max(r["normalized"] for r in v["rows"]),"max quadrature difference",max(r["quadrature_difference"] for r in v["rows"]))
+          PY
