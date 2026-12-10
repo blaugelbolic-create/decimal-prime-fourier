@@ -1,0 +1,9 @@
+# Joint audit extension: multiplicative mean square does not resolve the identity shift
+
+The very same S_plus and S_minus from ALTERNATIVE_JOINT_OBSTRUCTION.md (rough sparse sets, simultaneous unsigned progression tests and additive cyclic mean-square transfer) also satisfy the multiplicative shift estimate of MULTIPLICATIVE_CHARACTER_ROUTE.md. Indeed each has cardinality O(X/log X), is supported on units modulo 10, and its residual relative to either b_z or b_330 has squared l2 norm O(X/log X). For b_z use sup b_z<=z/log X and sum b_z=O(X/log X). The character estimate then gives mean-square O(X^(2*kappa_M)/log X) for BOTH models, while the identity shift differs at the original scale. Intersecting the existing high-probability events suffices: the multiplicative estimate is deterministic given sparsity. Consequently the three types of information together do not determine the pointwise secondary term for general sparse sets. This is not a statement that these sets reproduce the actual prime progression data.
+
+Independent local reproduction used the fixed seeds 20261210+m+19 and the exact same inclusion probabilities as verify_alternative_joint.py. CRT coordinates (-1)^i 5^j mod 2^m and 2^k mod 5^m were constructed by modular exponentiation. The multidimensional FFT correlation at identity was compared with the direct dot product; its mean-square was compared independently with the character product via Parseval. The following rows report normalized signed residual at identity and normalized multiplicative RMS (scale X^beta/log X):
+m=4 plus +1.0349224010346987, .14490828386959853; minus -.901562376897818, .13109825679836629.
+m=5 plus +.9219192371720785, .05320843471383024; minus -.9547579462294489, .05591444397972016.
+m=6 plus +1.002603678092775, .026873114621617955; minus -.9490489439709711, .02676882807361177.
+All twelve direct/Parseval comparisons passed. Floating FFT diagnostics, not interval certificates. No new priority claim.
