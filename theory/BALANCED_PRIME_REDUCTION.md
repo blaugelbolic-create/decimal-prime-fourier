@@ -1,3 +1,7 @@
+# SUPERSEDED spectral criterion: see MULTISCALE_PRIME_REDUCTION.md
+
+The centered Type I lemma, Heath-Brown grouping, and unbalanced obstruction below remain useful. However, the proposed uniform power-saving spectral criterion in sections 4–5 is false for this coarse proxy. In fact fixed higher decimal residue modes obstruct even logarithmic savings. The new note proves these obstructions and replaces this proxy and criterion. Numerical tests in the original workflow do not verify the false criterion.
+
 # Centered Type I and a balanced reduction of the original prime problem
 
 Status: new deduction conditional only on the previously derived digital uniform, rational-gap and L1 bounds (see DIVISOR_TRANSFER.md and the minor-arc archive). The final centered Type II estimate is an open sufficient condition, not an established prime theorem. This note does not assume RH or GRH.

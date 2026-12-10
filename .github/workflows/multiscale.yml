@@ -1,0 +1,59 @@
+name: Two-sided decimal centering and obstruction audit
+on:
+  push:
+    branches: [main]
+    paths: ['research/multiscale.py', 'theory/MULTISCALE_PRIME_REDUCTION.md', '.github/workflows/multiscale.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: multiscale-prime-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  audit:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      max-parallel: 3
+      matrix:
+        digits: [4,5,6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: |
+          mkdir -p evidence
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python research/multiscale.py --digits ${{ matrix.digits }} > evidence/multiscale.json
+      - uses: actions/upload-artifact@v4
+        with:
+          name: multiscale-${{ matrix.digits }}
+          path: evidence
+  synthesis:
+    needs: audit
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: evidence
+      - run: |
+          python - <<'PY'
+          import json,pathlib
+          p=pathlib.Path("evidence");files=sorted(p.rglob("multiscale.json"))
+          assert len(files)==3
+          for file in files:
+              x=json.loads(file.read_text())
+              for h in sorted({r["h"] for r in x["rows"]}):
+                  z=[r for r in x["rows"] if r["h"]==h]
+                  print("scale",z[0]["m"],"h",h,"blocks",len(z),"max class error",max(r["raw_class_error"] for r in z),
+                        "max norm prime residual",max(abs(r["normalized_prime_residual"]) for r in z),
+                        "max norm proxy error",max(abs(r["normalized_proxy_error"]) for r in z))
+                  for j in (1,2,3,4):
+                      fs=[r["frequencies"][j-1] for r in z]
+                      print("frequency",j,"contained",fs[0]["contained"],"raw",max(f["raw"] for f in fs),"residual",max(f["residual"] for f in fs))
+                  for t in (.33,.4,.5):
+                      print("matrix",t,"norm",max(v["normalized"] for r in z for v in r["matrices"] if v["theta"]==t))
+          PY
