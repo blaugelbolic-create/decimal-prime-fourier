@@ -1,0 +1,63 @@
+name: Multiplicative character and two-step certificate
+on:
+  push:
+    branches: [main]
+    paths: ['theory/MULTIPLICATIVE_CHARACTER_ROUTE.md','research/multiplicative_audit.py','.github/workflows/multiplicative-audit.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: multiplicative-audit-${{ github.ref }}
+  cancel-in-progress: false
+jobs:
+  certificate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: |
+          mkdir -p evidence
+          python research/multiplicative_audit.py --mode certificate > evidence/certificate.json
+          python - <<'PY'
+          import json
+          r=json.load(open("evidence/certificate.json"))["result"]
+          print(r["certificate"])
+          print("rational grids",len(r["grids"]))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: multiplicative-certificate
+          path: evidence
+  group:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      max-parallel: 2
+      matrix:
+        digits: [3,4,5,6]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install numpy==2.2.6
+      - run: |
+          mkdir -p evidence
+          OPENBLAS_NUM_THREADS=1 OMP_NUM_THREADS=1 python research/multiplicative_audit.py --mode group --digits ${{ matrix.digits }} > evidence/group.json
+          python - <<'PY'
+          import json
+          r=json.load(open("evidence/group.json"))["result"]
+          print({k:v for k,v in r.items() if k!="rows"})
+          for k in ("prime","wheel","residual"):
+              v=[x for x in r["rows"] if x["kind"]==k]
+              print(k,"RMS",max(x["rms"] for x in v),"identity",max(abs(x["identity_shift"]) for x in v),"checks",sum(x["checks"] for x in v))
+          PY
+      - uses: actions/upload-artifact@v4
+        with:
+          name: multiplicative-group-${{ matrix.digits }}
+          path: evidence
