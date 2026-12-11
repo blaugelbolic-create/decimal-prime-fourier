@@ -2,7 +2,7 @@
 
 This strengthens LARGE_FACTOR_TRANSFER.md. It is an unconditional theorem (using the previous centered digital divisor estimates and classical Mertens estimates) for a prime-specific filtered weight. It does NOT prove the full prime conjecture.
 
-Let X=10^m, I=[aX,(a+1)X), w(n)=(-1)^(s_10(n)+1), T0=sum_{n in I,(n,330)=1}w(n), T1=sum_{n in I,(n,330)=1}w(n)/log n, W=(33/8)T1. Write beta=log10(cot(pi/22)), gamma=log10(2.198), beta-gamma>.5002. Choose fixed alpha>1/2, delta>0 with alpha+delta<beta-gamma, and R=(10X)^alpha, D=floor(X^delta). In the explicit safe example alpha=.50005 and delta=.0001, choose r=.5002, so RD<=X^r asymptotically. All such R are eventually smaller than X. Every n<=10X with P+(n)>R has a unique factorization n=p c with p=P+(n)>R prime and c<n/p<R. Define
+Let X=10^m, I=[aX,(a+1)X), w(n)=(-1)^(s_10(n)+1), T0=sum_{n in I,(n,330)=1}w(n), T1=sum_{n in I,(n,330)=1}w(n)/log n, W=(33/8)T1. Write beta=log10(cot(pi/22)), gamma=log10(2.198), beta-gamma>.5002. Choose fixed alpha>1/2, delta>0 with alpha+delta<beta-gamma, and R=(10X)^alpha, D=floor(X^delta). In the explicit safe example alpha=.50005 and delta=.0001, choose r=.5002, so RD<=X^r asymptotically. All such R are eventually smaller than X. Every n<=10X with P+(n)>R has a unique factorization n=p c with p=P+(n)>R prime and c=n/p<R. Define
  J(q)=sum_{n in I,(n,30)=1,P+(n)>R,q|c} w(n) log p/log n,
  M_R=sum_{p<=R,p not dividing 30} log p/(p-1).
 Here q is a positive integer coprime to30; q<=D<R implies q|c iff q|n.
