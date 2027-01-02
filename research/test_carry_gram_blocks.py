@@ -23,6 +23,10 @@ class CarryGramBlocksTest(unittest.TestCase):
                                                   interval(d, e, (lo+hi)//2, hi)[0])])
             self.assertEqual(centered(d, e, lo, hi, v)[0],
                              centered(100*d, 100*e, lo, hi, v)[0])
+            self.assertEqual(sum(interval(3*d, 3*e, lo, hi)[0]),
+                             sum(direct_sign(d*t)*direct_sign(e*t)
+                                 for t in range(3*lo, 3*hi)
+                                 if t % 3 == 0 and math.gcd(t//3, 10) == 1))
             for k in units:
                 n = d*k
                 a, r = divmod(n, 100)
@@ -31,6 +35,17 @@ class CarryGramBlocksTest(unittest.TestCase):
                     carry, low = divmod(r+t, 100)
                     self.assertEqual(direct_sign(e*k),
                                      direct_sign(a+b+carry)*direct_sign(low))
+
+    def test_complementary_rows(self):
+        for h, d in ((2, 37), (2, 47), (3, 379)):
+            base = 10**h
+            for k in range(1, 200):
+                if math.gcd(d*k, 10) != 1:
+                    continue
+                a, r = divmod(d*k, base)
+                self.assertNotEqual(r, 0)
+                self.assertEqual(direct_sign(d*k)*direct_sign((base-d)*k),
+                                 (-1)**(h+1)*direct_sign(a)*direct_sign(k-a-1))
 
     def test_exact_block_and_bad_input(self):
         result = audit(10000, 11, 20, 3, 2)
