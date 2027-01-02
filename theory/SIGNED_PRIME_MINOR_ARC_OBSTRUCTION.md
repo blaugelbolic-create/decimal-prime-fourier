@@ -27,6 +27,12 @@ The following is the union of controlled *continuous* sets, with the simultaneou
 
 The exponent inputs and proofs are in JOINT_MINOR_ARC_TRANSFER.md §§2–5, RATIONAL_TAIL.md §§1–3, and NEAR_MAXIMAL_ARITHMETIC_CLASSIFICATION.md §§3–5. Their hypotheses are not interchangeable: in particular `q<=X^(1/3)` GRH arcs, unconditional narrow arcs of width `L^2/(qX)`, far wings with `DB0<=X^(2/5)`, and the near-maximal value band are distinct sets. The balanced reduction and cofactor/Möbius transfer are algebraic/Type-I reductions, not further continuous arc coverage; the balanced Type-II condition and the composite cofactor remainder remain open.
 
+Separately, the unconditional ordinary-PNT rational model has an absolute tail bound for `L0=(log X)^B`, `L0<=q<=R<=X^0.5002`:
+
+`sum_q |mu(q)|/phi(q) sum_(r mod q)* int_0^1 |F(r/q+t)V(t)| dt <<_A X^beta/L^A`,
+
+for suitable `B=B(A)`, with `V(t)=sum_n psi(n/X)e(nt)`. This is not a bound for the actual prime transform `G`: its approximation error in this power-sized denominator range is not controlled unconditionally. It therefore cannot be added to the actual-prime arc union above.
+
 ## Exact residual and the failed joint-bound route
 
 For Dirichlet parameter `Q=floor(X/L^2)`, select an approximant `r/q` with `q<=Q` and `|alpha-r/q|<=2L^2/(qX)`. After removing the major arcs, the narrow arcs above, the controlled far-wing boxes, and the near-maximal band, the residual still includes frequencies for which this selected approximant has `q>R`, `|G|>X^0.5002`, and
