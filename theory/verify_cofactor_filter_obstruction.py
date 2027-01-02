@@ -2,7 +2,7 @@
 """Exact finite checks for the cofactor-filter obstruction; standard library only."""
 
 from fractions import Fraction
-from math import gcd
+from math import gcd, isclose, log, log10, pi, tan
 
 
 def divisors(n):
@@ -107,11 +107,49 @@ def check(D):
         comparisons += 1
 
     assert model_vectors(forced) == grouped_model(forced)
+    assert model_vectors(reconstructed) == grouped_model(reconstructed)
     return len(units), comparisons
 
 
+def finite_contributions():
+    X, R = 1000, 101
+    cofactors = (1, 7, 11, 13)
+    ordinary = {1: 1, 7: -1, 11: -1}
+    changed = {1: 1, 7: 4, 11: 2}
+    scale = X ** log10(1 / tan(pi / 22)) / log(X)
+
+    def weight(n):
+        return 1 if sum(map(int, str(n))) % 2 else -1
+
+    def prime(n):
+        return n > 1 and all(n % d for d in range(2, int(n ** 0.5) + 1))
+
+    for c in cofactors:
+        products = [c * p for p in range(R + 1, 2 * X)
+                    if X <= c * p < 2 * X and prime(p)]
+        independent = [n for n in range(X, 2 * X)
+                       if max(prime_factors(n)) > R
+                       and n // max(prime_factors(n)) == c]
+        assert products == independent
+        values = [weight(n) * log(n // c) / log(n) for n in products]
+        signed, absolute = sum(values), sum(map(abs, values))
+        normal = functional(ordinary, c)
+        control = functional(changed, c)
+        assert isclose(sum(v * normal for v in values), signed * normal, abs_tol=1e-12)
+        print(f"c={c} count={len(values)} raw_signed={signed:.9f} "
+              f"raw_absolute={absolute:.9f} "
+              f"mobius_signed={signed * normal:.9f} "
+              f"mobius_absolute={absolute * abs(normal):.9f} "
+              f"control_signed={signed * control:.9f} "
+              f"control_absolute={absolute * abs(control):.9f} "
+              f"mobius_normalized={signed * normal / scale:.9f}")
+    print(f"finite scale X^beta/log(X)={scale:.9f}")
+
+
 def main():
-    rows = {D: check(D) for D in (7, 11, 32, 64)}
+    rows = {D: check(D) for D in (1, 7, 11, 32, 64, 128)}
+    assert functional({1: 1}, 7) == 1
+    assert functional({1: 1, 7: -1}, 11) == 1
     original = {1: 1, 7: -1, 11: -1}
     assert functional(original, 1) == 1
     assert functional(original, 7) == functional(original, 11) == 0
@@ -123,12 +161,20 @@ def main():
     assert functional(changed, 1) == functional(changed, 13) == 1
     assert functional(changed, 7) != 0 and functional(changed, 11) != 0
     assert model_vectors(changed) != model_vectors(original)
+    powers = {1: 3, 77: 1, 121: 1}
+    assert model_vectors(powers) == grouped_model(powers) == {
+        "T0": -Fraction(1, 7) - Fraction(1, 11),
+        "MR": Fraction(1, 7) + Fraction(1, 11),
+        "log7": Fraction(1, 7),
+        "log11": Fraction(33, 10) + Fraction(1, 7) + Fraction(2, 11),
+    }
     print("D: (unit coefficients, independent cofactor comparisons)")
     for D, result in rows.items():
         print(f"{D}: {result}")
     print("D=11 witness: F(1)=F(13)=1; F(7)=F(11)=0")
     print("negative control: changed coefficients break short cancellation and model")
     print("exact symbolic J0 and arbitrary-profile inversion checks: passed")
+    finite_contributions()
 
 
 if __name__ == "__main__":
